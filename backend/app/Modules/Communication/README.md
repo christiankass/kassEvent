@@ -42,3 +42,17 @@ Prérequis : application Meta (developers.facebook.com) avec les produits WhatsA
    `POST https://graph.facebook.com/v23.0/me/messenger_profile` avec `{"get_started": {"payload": "GET_STARTED"}}`.
 
 Chaque message WhatsApp est facturé par Meta (modèle « Utilité ») : un billet = un message.
+
+## SMS des campagnes (Africa's Talking)
+
+`SmsSender` envoie les SMS des campagnes. Africa's Talking couvre la RDC (Vodacom, Airtel, Orange, Africell).
+
+- Par défaut, le mode est `SMS_MODE=simulated` : rien ne part, le texte va dans le journal, et un numéro qui finit par 0000 est refusé. En production, ce mode coupe le canal.
+- Pour le passage en réel :
+  1. Créez un compte sur africastalking.com, puis une application.
+  2. Renseignez `AFRICASTALKING_USERNAME` (le nom de l'application) et `AFRICASTALKING_API_KEY`. Le nom `sandbox` donne le bac à sable : rien n'arrive sur les téléphones.
+  3. Facultatif : faites enregistrer un nom d'expéditeur (par exemple `KASSEVENT`) pour la RDC, puis renseignez `SMS_SENDER_ID`. Sans nom, les SMS partent d'un numéro partagé.
+  4. Alimentez le compte. Chaque SMS est facturé : 160 caractères en alphabet GSM, ou 70 dès qu'un caractère en sort. `SmsSender::normalize` remplace donc les guillemets et les accents qui sortent de cet alphabet (« ô », « ê », « ç »…).
+  5. Passez `SMS_MODE=live`.
+- Le SMS a la forme « Organisation : texte », suivie de deux liens courts : `{app}/s/{code}` vers l'événement (le clic est compté) et `{app}/s/{code}/stop` vers la désinscription. Le site renvoie ces liens vers `/api/v1/public/links/{code}`.
+- Les accusés de remise d'Africa's Talking ne sont pas encore lus. Un SMS est donc compté « envoyé » dès que le prestataire l'accepte.

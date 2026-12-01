@@ -59,7 +59,7 @@ final class ContactBook
     }
 
     /** Canal d'une campagne => colonne de coordonnée nécessaire. */
-    private const CHANNEL_FIELDS = ['email' => 'email', 'whatsapp' => 'phone'];
+    private const CHANNEL_FIELDS = ['email' => 'email', 'whatsapp' => 'phone', 'sms' => 'phone'];
 
     /** Colonne de coordonnée qu'un canal de campagne utilise (email ou phone). */
     public static function field(string $channel): string

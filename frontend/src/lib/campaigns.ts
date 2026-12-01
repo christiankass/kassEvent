@@ -1,10 +1,8 @@
 import { percent } from "./stats";
 
-/** Campagnes de l'organisation, par e-mail ou WhatsApp (GET /campaigns, /campaigns/{id}). */
-export const CHANNELS = ["email", "whatsapp"] as const;
+/** Campagnes de l'organisation, par e-mail, WhatsApp ou SMS (GET /campaigns, /campaigns/{id}). */
+export const CHANNELS = ["email", "whatsapp", "sms"] as const;
 export type CampaignChannel = (typeof CHANNELS)[number];
-/** Longueur maximale du texte d'une annonce WhatsApp (variable d'un modèle Meta). */
-export const WHATSAPP_MAX = 900;
 export type CampaignStatus = "draft" | "scheduled" | "sending" | "sent";
 export const AUDIENCES = ["all", "buyers", "guests"] as const;
 export type CampaignAudience = (typeof AUDIENCES)[number];
@@ -36,7 +34,8 @@ export type Campaign = CampaignSummary & {
 export type CampaignsIndex = {
   data: CampaignSummary[];
   audiences: Record<CampaignChannel, Record<CampaignAudience, number>>;
-  channels: Record<CampaignChannel, { available: boolean; demo: boolean }>;
+  /** max_body : longueur maximale du texte sur ce canal (fixée par le serveur). */
+  channels: Record<CampaignChannel, { available: boolean; demo: boolean; max_body: number }>;
 };
 
 export type CampaignDraft = {

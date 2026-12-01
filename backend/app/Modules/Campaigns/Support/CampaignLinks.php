@@ -8,7 +8,7 @@ final class CampaignLinks
 {
     /**
      * Page publique de l'événement, marquée de la campagne : la page la retient et la joint à la
-     * commande (statistiques « e-mail », ventes rapportées par la campagne).
+     * commande (statistiques par canal : e-mail, WhatsApp ou SMS ; ventes rapportées par la campagne).
      */
     public static function eventUrl(Campaign $campaign): string
     {
@@ -17,6 +17,12 @@ final class CampaignLinks
             return (string) config('app.frontend_url');
         }
 
-        return $event->publicUrl().'?'.http_build_query(['src' => 'email', 'cmp' => $campaign->id]);
+        return $event->publicUrl().'?'.http_build_query(['src' => $campaign->channel, 'cmp' => $campaign->id]);
+    }
+
+    /** Lien court d'un SMS, sans « https:// » (les téléphones le reconnaissent quand même) : {app}/s/{code}. */
+    public static function shortUrl(string $code): string
+    {
+        return preg_replace('#^https?://#', '', rtrim((string) config('app.frontend_url'), '/')).'/s/'.$code;
     }
 }

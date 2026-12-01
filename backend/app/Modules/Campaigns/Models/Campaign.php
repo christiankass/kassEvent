@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Campagne par e-mail ou WhatsApp : brouillon, programmée (scheduled_at), en cours d'envoi, envoyée ou annulée.
+ * Campagne par e-mail, WhatsApp ou SMS : brouillon, programmée (scheduled_at), en cours d'envoi, envoyée ou annulée.
  * Elle ne part qu'aux contacts joignables (accord donné, pas désinscrits) ayant la coordonnée du canal.
  */
 class Campaign extends Model
@@ -29,7 +29,9 @@ class Campaign extends Model
 
     public const WHATSAPP = 'whatsapp';
 
-    public const CHANNELS = [self::EMAIL, self::WHATSAPP];
+    public const SMS = 'sms';
+
+    public const CHANNELS = [self::EMAIL, self::WHATSAPP, self::SMS];
 
     /** Destinataires possibles parmi les contacts joignables. */
     public const AUDIENCES = ['all', 'buyers', 'guests'];

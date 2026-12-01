@@ -17,9 +17,10 @@ final class TenantKeys
         DB::table('tenant_keys')->insert(['id' => $id, 'organization_id' => $organizationId]);
     }
 
+    /** Identifiants admis : UUID, ou code court d'un lien (8 lettres et chiffres, campagnes SMS). */
     public static function organizationOf(?string $id): ?string
     {
-        if ($id === null || ! Str::isUuid($id)) {
+        if ($id === null || ! (Str::isUuid($id) || preg_match('/^[A-Za-z0-9]{8}$/', $id) === 1)) {
             return null;
         }
 

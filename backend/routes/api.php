@@ -89,6 +89,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         ->middleware('throttle:public')->whereUuid(['campaign', 'message'])->name('public.campaigns.open');
     Route::get('/public/campaigns/{campaign}/messages/{message}/click', [PublicCampaignTrackingController::class, 'click'])
         ->middleware('throttle:public')->whereUuid(['campaign', 'message'])->name('public.campaigns.click');
+    Route::get('/public/links/{code}', [PublicCampaignTrackingController::class, 'link'])
+        ->middleware('throttle:public')->where('code', '[A-Za-z0-9]{8}')->name('public.links.show');
+    Route::get('/public/links/{code}/stop', [PublicCampaignTrackingController::class, 'stop'])
+        ->middleware('throttle:public')->where('code', '[A-Za-z0-9]{8}')->name('public.links.stop');
     Route::post('/public/guests/{id}/rsvp', [PublicGuestController::class, 'respond'])
         ->middleware('throttle:rsvp-answer')->whereUuid('id')->name('public.guests.rsvp');
 
