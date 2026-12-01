@@ -8,8 +8,8 @@ use App\Modules\Campaigns\Models\CampaignMessage;
 use App\Modules\Campaigns\Support\CampaignLinks;
 use App\Modules\Communication\Support\ProviderErrors;
 use App\Modules\Communication\Support\SmsSender;
+use App\Modules\Events\Support\PlainText;
 use App\Modules\Tenancy\Support\TenantKeys;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -56,7 +56,7 @@ final class SmsTransport implements Transport
     {
         return __('campaigns.sms.text', [
             'organization' => $organization,
-            'text' => trim(preg_replace('/\s+/u', ' ', $body)),
+            'text' => PlainText::clean($body, true),
             'link' => $link,
             'stop' => $link.'/stop',
         ], $locale);
@@ -72,9 +72,7 @@ final class SmsTransport implements Transport
     {
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $code = Str::random(8);
-            try {
-                TenantKeys::remember($code, $campaign->organization_id);
-            } catch (UniqueConstraintViolationException) {
+            if (! TenantKeys::rememberCode($code, $campaign->organization_id)) {
                 continue;
             }
             CampaignMessage::whereKey($message->id)->update(['short_code' => $code]);

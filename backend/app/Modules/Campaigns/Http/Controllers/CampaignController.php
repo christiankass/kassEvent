@@ -157,10 +157,9 @@ final class CampaignController
     {
         // Sans « channel » dans la requête, une modification garde le canal enregistré.
         $channel = $request->input('channel') ?? $campaign?->channel ?? Campaign::EMAIL;
-        $request->validate(['channel' => ['sometimes', Rule::in(Campaign::CHANNELS)]]);
+        $data = $request->validate(['channel' => ['sometimes', Rule::in(Campaign::CHANNELS)]]);
         $transport = $this->transports->for($channel);
-        $data = $request->validate([
-            'channel' => ['sometimes'],
+        $data += $request->validate([
             'subject' => ['required', 'string', 'max:150'],
             // WhatsApp et SMS : texte court (variable d'un modèle de Meta, ou SMS facturés à la longueur).
             'body' => ['required', 'string', 'max:'.$transport->maxBody()],

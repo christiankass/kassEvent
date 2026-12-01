@@ -17,15 +17,13 @@ final class TenantKeys
         DB::table('tenant_keys')->insert(['id' => $id, 'organization_id' => $organizationId]);
     }
 
-    /** Identifiants admis : UUID, ou code court d'un lien (8 lettres et chiffres, campagnes SMS). */
     public static function organizationOf(?string $id): ?string
     {
-        if ($id === null || ! (Str::isUuid($id) || preg_match('/^[A-Za-z0-9]{8}$/', $id) === 1)) {
+        if ($id === null || ! Str::isUuid($id)) {
             return null;
         }
 
-        // Colonne texte (UUID et codes courts) : un UUID se compare en minuscules, comme il est enregistré.
-        return DB::table('tenant_keys')->where('id', Str::isUuid($id) ? strtolower($id) : $id)->value('organization_id');
+        return DB::table('tenant_keys')->where('id', $id)->value('organization_id');
     }
 
     /**
@@ -39,6 +37,29 @@ final class TenantKeys
     public static function within(?string $id, callable $callback): mixed
     {
         $organizationId = self::organizationOf($id);
+
+        return $organizationId === null ? null : app(TenantContext::class)->run($organizationId, $callback);
+    }
+
+    /** Code court (8 lettres et chiffres, lien d'un SMS) : faux s'il est déjà pris, à retirer. */
+    public static function rememberCode(string $code, string $organizationId): bool
+    {
+        return DB::table('tenant_codes')->insertOrIgnore(['code' => $code, 'organization_id' => $organizationId]) === 1;
+    }
+
+    /**
+     * Exécute $callback dans l'organisation du code court ; null s'il est inconnu.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T|null
+     */
+    public static function withinCode(string $code, callable $callback): mixed
+    {
+        $organizationId = preg_match('/^[A-Za-z0-9]{8}$/', $code) === 1
+            ? DB::table('tenant_codes')->where('code', $code)->value('organization_id')
+            : null;
 
         return $organizationId === null ? null : app(TenantContext::class)->run($organizationId, $callback);
     }

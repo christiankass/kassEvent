@@ -49,7 +49,7 @@ final class PublicCampaignTrackingController
             return CampaignLinks::eventUrl($found->campaign->load('event'));
         });
 
-        return redirect()->away($url ?? (string) config('app.frontend_url'));
+        return $this->away($url);
     }
 
     /**
@@ -58,27 +58,33 @@ final class PublicCampaignTrackingController
      */
     public function link(string $code): RedirectResponse
     {
-        $url = TenantKeys::within($code, function () use ($code) {
-            $found = $this->sent(CampaignMessage::with('campaign.event')->where('short_code', $code)->first());
+        return $this->away(TenantKeys::withinCode($code, function () use ($code) {
+            $found = $this->byCode($code, ['campaign.event']);
             if ($found === null) {
                 return null;
             }
             $this->sender->clicked($found);
 
             return CampaignLinks::eventUrl($found->campaign);
-        });
-
-        return redirect()->away($url ?? (string) config('app.frontend_url'));
+        }));
     }
 
     /** « STOP » d'un SMS ({app}/s/{code}/stop) : la page de désinscription du contact, qui demande confirmation. */
     public function stop(string $code): RedirectResponse
     {
-        $url = TenantKeys::within($code, function () use ($code) {
-            return $this->sent(CampaignMessage::with(['campaign', 'contact'])->where('short_code', $code)->first())?->contact?->unsubscribeUrl();
-        });
+        return $this->away(TenantKeys::withinCode($code, fn () => $this->byCode($code, ['campaign', 'contact'])?->contact?->unsubscribeUrl()));
+    }
 
+    /** Lien inconnu : l'accueil du site. */
+    private function away(?string $url): RedirectResponse
+    {
         return redirect()->away($url ?? (string) config('app.frontend_url'));
+    }
+
+    /** @param  list<string>  $with */
+    private function byCode(string $code, array $with): ?CampaignMessage
+    {
+        return $this->sent(CampaignMessage::with($with)->where('short_code', $code)->first());
     }
 
     private function find(string $campaign, string $message): ?CampaignMessage
