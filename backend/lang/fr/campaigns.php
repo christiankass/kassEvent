@@ -15,7 +15,7 @@ return [
     ],
     'locked' => 'Cette campagne est déjà partie : elle ne peut plus être modifiée.',
     'no_recipients' => 'Aucun contact joignable sur ce canal pour ce public : rien à envoyer.',
-    'event_unpublished' => 'Publiez l\'événement avant d\'envoyer : le bouton de l\'e-mail mènerait à une page fermée.',
+    'event_unpublished' => 'Publiez l\'événement avant d\'envoyer : le lien du message mènerait à une page fermée.',
     'not_scheduled' => 'Cette campagne n\'est pas programmée.',
     'test_email_only' => 'Les essais ne partent que par e-mail.',
     'channel_unavailable' => "Ce canal n'est pas disponible sur cette plateforme pour l'instant.",

@@ -30,7 +30,7 @@ return new class extends Migration
         });
         DB::table('tenant_keys')->whereRaw('length(id) <> 36')->delete();
         Schema::table('tenant_keys', function (Blueprint $table) {
-            $table->uuid('id')->change();
+            $table->uuid('id')->using('id::uuid')->change();
         });
     }
 };

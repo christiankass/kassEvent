@@ -15,7 +15,7 @@ return [
     ],
     'locked' => 'This campaign has already been sent: it can no longer be changed.',
     'no_recipients' => 'No contact can be reached on this channel for this audience: nothing to send.',
-    'event_unpublished' => 'Publish the event before sending: the email button would lead to a closed page.',
+    'event_unpublished' => 'Publish the event before sending: the message link would lead to a closed page.',
     'not_scheduled' => 'This campaign is not scheduled.',
     'test_email_only' => 'Tests are sent by email only.',
     'channel_unavailable' => 'This channel is not available on this platform yet.',

@@ -24,7 +24,8 @@ final class TenantKeys
             return null;
         }
 
-        return DB::table('tenant_keys')->where('id', $id)->value('organization_id');
+        // Colonne texte (UUID et codes courts) : un UUID se compare en minuscules, comme il est enregistré.
+        return DB::table('tenant_keys')->where('id', Str::isUuid($id) ? strtolower($id) : $id)->value('organization_id');
     }
 
     /**

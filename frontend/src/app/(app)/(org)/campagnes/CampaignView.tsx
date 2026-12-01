@@ -288,7 +288,8 @@ export function CampaignView({ id }: { id?: string }) {
           label={e.body}
           hint={[
             format(e.bodyHint[channel], { max: String(maxBody), count: String(draft.body.length) }),
-            channel === "sms" && format(c.sms.count, { count: String(smsSegments(smsText(draft.body, organization.name, c.sms.template))) }),
+            // Compté avec un nom d'exemple : un nom long ou hors alphabet GSM peut coûter un SMS de plus.
+            channel === "sms" && format(c.sms.count, { count: String(smsSegments(smsText(withSample(draft.body, c.whatsapp.sample), organization.name, c.sms.template))) }),
           ]
             .filter(Boolean)
             .join(" ")}
@@ -427,6 +428,8 @@ function Report({ campaign }: { campaign: Campaign }) {
   );
 }
 
+const withSample = (text: string, name: string) => text.replaceAll("{nom}", name).replaceAll("{name}", name);
+
 /** Le SMS tel qu'il partira (comme SmsTransport::text), avec un lien d'exemple. */
 function smsText(body: string, organization: string, template: string): string {
   const link = `${typeof window === "undefined" ? "app.kassevent.com" : window.location.host}/s/Ab3dE5fG`;
@@ -441,7 +444,7 @@ function MessagePreview({ channel, html, title, text }: { channel: CampaignChann
   const { organization } = useOrganization();
   if (channel === "email") return <iframe className={styles.preview} title={title} srcDoc={html} sandbox="" />;
   // {nom} remplacé par un exemple ; une seule ligne, comme le serveur.
-  const body = text.replaceAll("{nom}", w.sample).replaceAll("{name}", w.sample);
+  const body = withSample(text, w.sample);
   if (channel === "sms") {
     const sms = smsText(body, organization.name, t.campaigns.sms.template);
     return (
