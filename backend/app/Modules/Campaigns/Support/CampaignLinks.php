@@ -3,6 +3,7 @@
 namespace App\Modules\Campaigns\Support;
 
 use App\Modules\Campaigns\Models\Campaign;
+use App\Modules\Events\Models\Event;
 
 final class CampaignLinks
 {
@@ -17,7 +18,13 @@ final class CampaignLinks
             return (string) config('app.frontend_url');
         }
 
-        return $event->publicUrl().'?'.http_build_query(['src' => $campaign->channel, 'cmp' => $campaign->id]);
+        return self::tracked($event, $campaign->channel, $campaign->id);
+    }
+
+    /** Lien suivi : la source (canal ou réseau) et la campagne ou publication qui l'a envoyé. */
+    public static function tracked(Event $event, string $source, string $id): string
+    {
+        return $event->publicUrl().'?'.http_build_query(['src' => $source, 'cmp' => $id]);
     }
 
     /** Lien court d'un SMS, sans « https:// » (les téléphones le reconnaissent quand même) : {app}/s/{code}. */

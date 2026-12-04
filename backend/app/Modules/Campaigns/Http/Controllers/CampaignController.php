@@ -208,7 +208,8 @@ final class CampaignController
     {
         $campaign->loadMissing('event:id,title');
         // Ventes rapportées : commandes payées arrivées par le bouton de la campagne, par devise.
-        $sales = Order::paidSales()->where('campaign_id', $campaign->id)
+        // Le canal de la campagne aussi : un lien d'une autre source ne lui compte pas.
+        $sales = Order::paidSales()->where('campaign_id', $campaign->id)->where('referral', $campaign->channel)
             ->selectRaw('currency, count(*) as orders, sum(total) as revenue')->groupBy('currency')->get()
             ->map(fn ($row) => ['currency' => $row->currency, 'orders' => (int) $row->orders, 'revenue' => (int) $row->revenue]);
 

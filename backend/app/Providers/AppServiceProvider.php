@@ -16,6 +16,7 @@ use App\Modules\Payouts\Console\CompletePayout;
 use App\Modules\Payouts\Console\ListBankTransfers;
 use App\Modules\Payouts\Console\RunPayouts;
 use App\Modules\Payouts\Support\PayoutService;
+use App\Modules\Social\Console\DispatchSocialPosts;
 use App\Modules\Tenancy\Support\TenantContext;
 use App\Modules\Ticketing\Actions\ConfirmOrder;
 use App\Modules\Ticketing\Events\OrderPaid;
@@ -124,7 +125,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(WhatsAppButtonPressed::class, [CampaignSender::class, 'onWhatsAppButton']);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([RunPayouts::class, ListBankTransfers::class, CompletePayout::class, DispatchCampaigns::class]);
+            $this->commands([RunPayouts::class, ListBankTransfers::class, CompletePayout::class, DispatchCampaigns::class, DispatchSocialPosts::class]);
         }
 
         // Les workers gardent leur connexion PostgreSQL ouverte : chaque job repart d'un contexte vide,
