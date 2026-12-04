@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Envoi des billets et invitations par WhatsApp (Cloud API de Meta) et Messenger.
+ * Envoi des billets et invitations par WhatsApp (Cloud API de Meta) et Messenger ; SMS des campagnes.
  * Chaque canal a son mode :
  * - « simulated » (par défaut) : aucun compte Meta, rien ne part ; refusé en production.
  * - « live » : vrais messages (compte WhatsApp Business validé, page Facebook avec Messenger).
@@ -35,9 +35,19 @@ return [
         'page_username' => env('MESSENGER_PAGE_USERNAME'),
     ],
 
+    // Campagnes SMS, par Africa's Talking (couvre la RDC) : voir app/Modules/Communication/README.md.
+    'sms' => [
+        'mode' => env('SMS_MODE', 'simulated'), // simulated, live, off
+        // « sandbox » : bac à sable d'Africa's Talking (rien n'arrive sur les téléphones).
+        'username' => env('AFRICASTALKING_USERNAME'),
+        'api_key' => env('AFRICASTALKING_API_KEY'),
+        // Nom d'expéditeur (ex. KASSEVENT), à faire enregistrer auprès d'Africa's Talking ; vide : numéro partagé.
+        'sender_id' => env('SMS_SENDER_ID'),
+    ],
+
     // Messages envoyés au plus par job (le job suivant reprend la suite).
     'messages_per_job' => 10,
 
-    // Mode simulé : un numéro WhatsApp qui finit par 0000 simule « numéro sans WhatsApp ».
+    // Mode simulé : un numéro qui finit par 0000 simule « numéro sans WhatsApp » (ou refusé par SMS).
     'simulated_failure_suffix' => '0000',
 ];

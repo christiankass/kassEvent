@@ -2,7 +2,6 @@
 
 namespace App\Modules\Communication\Channels;
 
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
@@ -24,12 +23,6 @@ final class MetaGraph
     public static function param(string $text, int $limit): string
     {
         return mb_substr(trim(preg_replace('/\s+/u', ' ', $text)), 0, $limit);
-    }
-
-    /** Coupure ou erreur serveur : Meta a peut-être reçu (et facturé) le message, il ne faut pas le renvoyer. */
-    public static function mayHaveDelivered(\Throwable $e): bool
-    {
-        return $e instanceof ConnectionException || ($e instanceof RequestException && $e->response->serverError());
     }
 
     public static function client(string $token): PendingRequest

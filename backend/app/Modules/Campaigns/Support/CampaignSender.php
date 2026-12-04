@@ -2,38 +2,31 @@
 
 namespace App\Modules\Campaigns\Support;
 
-use App\Modules\Audience\Models\Contact;
 use App\Modules\Audience\Support\ContactBook;
 use App\Modules\Campaigns\Jobs\SendCampaignMessages;
-use App\Modules\Campaigns\Mail\CampaignMail;
 use App\Modules\Campaigns\Models\Campaign;
 use App\Modules\Campaigns\Models\CampaignMessage;
+use App\Modules\Campaigns\Support\Transports\Transports;
+use App\Modules\Campaigns\Support\Transports\WhatsAppTransport;
 use App\Modules\Communication\Channels\DeliveryFailed;
-use App\Modules\Communication\Channels\MetaGraph;
 use App\Modules\Communication\Events\WhatsAppButtonPressed;
 use App\Modules\Communication\Events\WhatsAppStatusReceived;
-use App\Modules\Communication\Support\WhatsAppAnnouncer;
 use App\Modules\Tenancy\Support\TenantKeys;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Départ et envoi d'une campagne (e-mail ou annonce WhatsApp). Au départ, la liste des destinataires est figée (un envoi par
- * contact joignable) ; les e-mails partent ensuite par lots, dans la file « notifications ».
+ * Départ et envoi d'une campagne (e-mail, annonce WhatsApp ou SMS). Au départ, la liste des destinataires est figée (un
+ * envoi par contact joignable) ; les messages partent ensuite par lots, dans la file « notifications », par le canal
+ * de la campagne (Transports).
  */
 final class CampaignSender
 {
     /** 20 messages par lot : à 2 s l'envoi, un lot tient largement dans le délai du job. */
     public const BATCH = 20;
 
-    /** Préfixes des références WhatsApp : accusés (biz_opaque_callback_data) et bouton « Ne plus recevoir ». */
-    private const CALLBACK = 'cmp:';
-
-    private const STOP = 'stop:';
-
-    public function __construct(private readonly ContactBook $contacts, private readonly WhatsAppAnnouncer $whatsapp) {}
+    public function __construct(private readonly ContactBook $contacts, private readonly Transports $transports) {}
 
     /**
      * Lance une campagne en brouillon ou programmée ; rend faux sans effet pour une campagne déjà partie.
@@ -89,7 +82,7 @@ final class CampaignSender
         $this->abandon($campaign, $ids, [CampaignMessage::SENDING]);
         $messages = $campaign->messages()->with('contact')->whereIn('id', $ids)->where('status', CampaignMessage::QUEUED)->get();
 
-        $whatsapp = $campaign->channel === Campaign::WHATSAPP;
+        $transport = $this->transports->for($campaign->channel);
         foreach ($messages as $message) {
             if (! $this->move($message, CampaignMessage::QUEUED, CampaignMessage::SENDING)) {
                 continue; // pris par un autre lot
@@ -101,19 +94,18 @@ final class CampaignSender
                 continue;
             }
             try {
-                $whatsapp ? $this->announce($campaign, $contact, $message)
-                    : Mail::to($contact->email, $contact->name)->locale($contact->locale)->send(new CampaignMail($campaign, $contact, $message));
+                $transport->send($campaign, $contact, $message);
                 $this->move($message, CampaignMessage::SENDING, CampaignMessage::SENT);
             } catch (DeliveryFailed) {
                 $this->move($message, CampaignMessage::SENDING, CampaignMessage::FAILED); // numéro sans WhatsApp…
             } catch (Throwable $e) {
-                if ($whatsapp && ! MetaGraph::mayHaveDelivered($e)) {
-                    // Refus net de Meta (limite de débit…) : rien n'est parti, le message attend le prochain essai du lot.
+                if ($transport->mayRetry($e)) {
+                    // Refus net du prestataire (limite de débit…) : rien n'est parti, le message attend le prochain essai du lot.
                     $this->move($message, CampaignMessage::SENDING, CampaignMessage::QUEUED);
 
                     throw $e;
                 }
-                // Coupure ou erreur serveur : Meta a peut-être livré (et facturé) le message, il n'est jamais renvoyé.
+                // Coupure ou erreur serveur : le message a peut-être été livré (et facturé), il n'est jamais renvoyé.
                 report($e);
                 $this->move($message, CampaignMessage::SENDING, CampaignMessage::FAILED);
             }
@@ -126,10 +118,10 @@ final class CampaignSender
     public function onWhatsAppStatus(WhatsAppStatusReceived $event): void
     {
         // « sent » et « delivered » ne changent rien : pas de requête pour eux.
-        if (! in_array($event->status, ['read', 'failed'], true) || ! str_starts_with($event->callback, self::CALLBACK)) {
+        if (! in_array($event->status, ['read', 'failed'], true) || ! str_starts_with($event->callback, WhatsAppTransport::CALLBACK)) {
             return;
         }
-        $this->withMessage(substr($event->callback, strlen(self::CALLBACK)), function (CampaignMessage $message) use ($event) {
+        $this->withMessage(substr($event->callback, strlen(WhatsAppTransport::CALLBACK)), function (CampaignMessage $message) use ($event) {
             match ($event->status) {
                 'read' => $this->opened($message),
                 'failed' => $this->move($message, CampaignMessage::SENT, CampaignMessage::FAILED),
@@ -141,27 +133,13 @@ final class CampaignSender
     /** « Ne plus recevoir » touché sous une annonce : le contact est désinscrit de cette organisation. */
     public function onWhatsAppButton(WhatsAppButtonPressed $event): void
     {
-        if (str_starts_with($event->payload, self::STOP)) {
-            $this->withMessage(substr($event->payload, strlen(self::STOP)), function (CampaignMessage $message) {
+        if (str_starts_with($event->payload, WhatsAppTransport::STOP)) {
+            $this->withMessage(substr($event->payload, strlen(WhatsAppTransport::STOP)), function (CampaignMessage $message) {
                 if ($message->contact !== null) {
                     $this->contacts->unsubscribe($message->contact);
                 }
             });
         }
-    }
-
-    private function announce(Campaign $campaign, Contact $contact, CampaignMessage $message): void
-    {
-        $ref = $campaign->id.':'.$message->id;
-        $this->whatsapp->send(
-            $contact->phone,
-            $contact->locale,
-            ['name' => $contact->name, 'organization' => $campaign->organization->name, 'text' => $campaign->personalizedBody($contact->name)],
-            self::CALLBACK.$ref,
-            // Bouton « Voir l'événement » : {API}/public/campaigns/{{1}} → suivi du clic, puis page de l'événement.
-            $campaign->id.'/messages/'.$message->id.'/click',
-            self::STOP.$ref,
-        );
     }
 
     /**

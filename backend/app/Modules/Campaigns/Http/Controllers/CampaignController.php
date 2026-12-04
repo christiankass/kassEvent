@@ -6,7 +6,8 @@ use App\Modules\Audience\Support\ContactBook;
 use App\Modules\Campaigns\Mail\CampaignMail;
 use App\Modules\Campaigns\Models\Campaign;
 use App\Modules\Campaigns\Support\CampaignSender;
-use App\Modules\Communication\Support\WhatsAppAnnouncer;
+use App\Modules\Campaigns\Support\Transports\Transport;
+use App\Modules\Campaigns\Support\Transports\Transports;
 use App\Modules\Events\Models\Event;
 use App\Modules\Tenancy\Support\TenantKeys;
 use App\Modules\Ticketing\Models\Order;
@@ -19,14 +20,14 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Campagnes e-mail de l'organisation courante (campaigns.manage). Campagne d'une autre organisation : 404.
+ * Campagnes (e-mail, WhatsApp, SMS) de l'organisation courante (campaigns.manage). Campagne d'une autre organisation : 404.
  * Une campagne partie ne se modifie plus et ne se supprime plus (ses chiffres restent).
  */
 final class CampaignController
 {
     private const EDITABLE = [Campaign::DRAFT, Campaign::SCHEDULED];
 
-    public function __construct(private readonly ContactBook $contacts, private readonly CampaignSender $sender) {}
+    public function __construct(private readonly ContactBook $contacts, private readonly CampaignSender $sender, private readonly Transports $transports) {}
 
     public function index(): JsonResponse
     {
@@ -36,12 +37,12 @@ final class CampaignController
         return response()->json([
             'data' => $campaigns->map(fn (Campaign $campaign) => $this->summary($campaign, $counts[$campaign->id] ?? [])),
             'audiences' => $this->contacts->audienceCounts(),
-            'channels' => [
-                // Sans service d'envoi configuré, les e-mails restent dans le journal du serveur.
-                'email' => ['available' => true, 'demo' => in_array(config('mail.default'), ['log', 'array'], true)],
-                // Sans compte WhatsApp Business, les annonces sont simulées (jamais en production).
-                'whatsapp' => ['available' => WhatsAppAnnouncer::available(), 'demo' => WhatsAppAnnouncer::simulated()],
-            ],
+            // Sans service branché, un canal est simulé (jamais en production) : l'écran le signale.
+            'channels' => array_map(fn (Transport $transport) => [
+                'available' => $transport->available(),
+                'demo' => $transport->demo(),
+                'max_body' => $transport->maxBody(),
+            ], $this->transports->all()),
         ]);
     }
 
@@ -155,19 +156,20 @@ final class CampaignController
     private function validated(Request $request, ?Campaign $campaign = null): array
     {
         // Sans « channel » dans la requête, une modification garde le canal enregistré.
-        $whatsapp = ($request->input('channel') ?? $campaign?->channel) === Campaign::WHATSAPP;
-        $data = $request->validate([
-            'channel' => ['sometimes', Rule::in(Campaign::CHANNELS)],
+        $channel = $request->input('channel') ?? $campaign?->channel ?? Campaign::EMAIL;
+        $data = $request->validate(['channel' => ['sometimes', Rule::in(Campaign::CHANNELS)]]);
+        $transport = $this->transports->for($channel);
+        $data += $request->validate([
             'subject' => ['required', 'string', 'max:150'],
-            // WhatsApp : texte d'une variable de modèle (une ligne, longueur limitée par Meta).
-            'body' => ['required', 'string', 'max:'.($whatsapp ? WhatsAppAnnouncer::MAX_TEXT : 5000)],
-            // WhatsApp : l'annonce porte toujours le bouton « Voir l'événement ».
-            'event_id' => [$whatsapp ? 'required' : 'nullable', 'uuid'],
+            // WhatsApp et SMS : texte court (variable d'un modèle de Meta, ou SMS facturés à la longueur).
+            'body' => ['required', 'string', 'max:'.$transport->maxBody()],
+            // WhatsApp et SMS : le message porte toujours un lien vers l'événement.
+            'event_id' => [$transport->needsEvent() ? 'required' : 'nullable', 'uuid'],
             'button_label' => ['nullable', 'string', 'max:40'],
             'audience' => ['required', Rule::in(Campaign::AUDIENCES)],
         ]);
-        if ($whatsapp && ! WhatsAppAnnouncer::available()) {
-            throw ValidationException::withMessages(['channel' => __('campaigns.whatsapp_unavailable')]);
+        if (! $transport->available()) {
+            throw ValidationException::withMessages(['channel' => __('campaigns.channel_unavailable')]);
         }
         // Événement de l'organisation seulement (le scope ne voit pas ceux des autres).
         if (($data['event_id'] ?? null) !== null && ! Event::whereKey($data['event_id'])->exists()) {
@@ -177,8 +179,8 @@ final class CampaignController
         return [
             ...$data,
             'subject' => trim($data['subject']),
-            // Le bouton d'une annonce WhatsApp est écrit dans le modèle approuvé : pas de texte libre.
-            'button_label' => $whatsapp ? null : (trim((string) ($data['button_label'] ?? '')) ?: null),
+            // Bouton personnalisable dans l'e-mail seulement (WhatsApp : écrit dans le modèle approuvé ; SMS : un lien).
+            'button_label' => $channel === Campaign::EMAIL ? (trim((string) ($data['button_label'] ?? '')) ?: null) : null,
         ];
     }
 

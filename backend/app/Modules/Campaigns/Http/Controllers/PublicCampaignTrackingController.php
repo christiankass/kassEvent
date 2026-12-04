@@ -11,7 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
 
 /**
- * Suivi d'une campagne, sans compte : ouverture (image invisible) et clic sur le bouton. Identifiants
+ * Suivi d'une campagne, sans compte : ouverture (image invisible), clic sur le bouton et liens courts des SMS. Identifiants
  * aléatoires de la campagne et de l'envoi ; le clic ne mène qu'à la page de l'événement de la campagne.
  */
 final class PublicCampaignTrackingController
@@ -49,13 +49,52 @@ final class PublicCampaignTrackingController
             return CampaignLinks::eventUrl($found->campaign->load('event'));
         });
 
+        return $this->away($url);
+    }
+
+    /**
+     * Lien court d'un SMS ({app}/s/{code}, que le site renvoie ici) : clic noté, puis page de
+     * l'événement. Code inconnu : l'accueil du site.
+     */
+    public function link(string $code): RedirectResponse
+    {
+        return $this->away(TenantKeys::withinCode($code, function () use ($code) {
+            $found = $this->byCode($code, ['campaign.event']);
+            if ($found === null) {
+                return null;
+            }
+            $this->sender->clicked($found);
+
+            return CampaignLinks::eventUrl($found->campaign);
+        }));
+    }
+
+    /** « STOP » d'un SMS ({app}/s/{code}/stop) : la page de désinscription du contact, qui demande confirmation. */
+    public function stop(string $code): RedirectResponse
+    {
+        return $this->away(TenantKeys::withinCode($code, fn () => $this->byCode($code, ['campaign', 'contact'])?->contact?->unsubscribeUrl()));
+    }
+
+    /** Lien inconnu : l'accueil du site. */
+    private function away(?string $url): RedirectResponse
+    {
         return redirect()->away($url ?? (string) config('app.frontend_url'));
+    }
+
+    /** @param  list<string>  $with */
+    private function byCode(string $code, array $with): ?CampaignMessage
+    {
+        return $this->sent(CampaignMessage::with($with)->where('short_code', $code)->first());
     }
 
     private function find(string $campaign, string $message): ?CampaignMessage
     {
-        $found = CampaignMessage::with('campaign')->where('campaign_id', $campaign)->find($message);
+        return $this->sent(CampaignMessage::with('campaign')->where('campaign_id', $campaign)->find($message));
+    }
 
+    /** Seulement l'envoi d'une campagne partie. */
+    private function sent(?CampaignMessage $found): ?CampaignMessage
+    {
         return in_array($found?->campaign->status, [Campaign::SENDING, Campaign::SENT], true) ? $found : null;
     }
 }

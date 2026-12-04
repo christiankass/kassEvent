@@ -15,7 +15,7 @@ import { AccessGate } from "../AccessGate";
 import book from "../contacts/contacts.module.css";
 import styles from "./campaigns.module.css";
 
-/** Campagnes e-mail et WhatsApp : la liste, avec l'état et les chiffres de chacune. */
+/** Campagnes (e-mail, WhatsApp, SMS) : la liste, avec l'état et les chiffres de chacune. */
 export default function CampaignsPage() {
   const { t, locale } = useI18n();
   const c = t.campaigns;
@@ -37,7 +37,7 @@ export default function CampaignsPage() {
   if (!index) return <PageSkeleton />;
 
   const reachable = CHANNELS.some((channel) => index.audiences[channel].all > 0);
-  const demo = [index.channels.email.demo && c.demo, index.channels.whatsapp.demo && c.demoWhatsapp].filter(Boolean).join(" ");
+  const demo = CHANNELS.filter((channel) => index.channels[channel].demo).map((channel) => c.demo[channel]).join(" ");
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const when = (campaign: CampaignSummary) =>
     campaign.status === "scheduled" && campaign.scheduled_at
@@ -81,7 +81,8 @@ export default function CampaignsPage() {
                   <span className={book.meta}>{[c.channels[campaign.channel], c.audienceNames[campaign.audience], campaign.event?.title, when(campaign)].filter(Boolean).join(" · ")}</span>
                   {campaign.status === "sent" || campaign.status === "sending" ? (
                     <span className={book.meta}>
-                      {format(c.line, {
+                      {/* SMS : pas d'accusé de lecture, seulement les clics. */}
+                      {format(campaign.channel === "sms" ? c.lineClicks : c.line, {
                         sent: String(campaign.sent_count),
                         opened: rate(campaign.opened_count, campaign.sent_count, locale),
                         clicked: String(campaign.clicked_count),

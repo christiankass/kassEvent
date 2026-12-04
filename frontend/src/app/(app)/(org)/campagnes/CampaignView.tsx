@@ -11,7 +11,6 @@ import {
   CHANNELS,
   isEditable,
   rate,
-  WHATSAPP_MAX,
   type Campaign,
   type CampaignChannel,
   type CampaignDraft,
@@ -22,6 +21,7 @@ import { formatPrice, type EventData } from "@/lib/events";
 import { format } from "@/lib/i18n/dictionaries";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { useOrganization } from "@/lib/organization-context";
+import { normalizeSms, smsSegments } from "@/lib/sms";
 import { PageSkeleton } from "../../PageSkeleton";
 import app from "../../app.module.css";
 import { AccessGate } from "../AccessGate";
@@ -139,8 +139,8 @@ export function CampaignView({ id }: { id?: string }) {
         return null;
       }
       const sent = campaign && !isEditable(campaign.status);
-      // WhatsApp : la bulle se construit ici, à partir du texte (le modèle de Meta est fixe).
-      if ((sent ? campaign.channel : draft.channel) === "whatsapp") {
+      // WhatsApp et SMS : le message se construit ici, à partir du texte (« "" » : pas d'HTML à montrer).
+      if ((sent ? campaign.channel : draft.channel) !== "email") {
         setPreview("");
         return null;
       }
@@ -221,28 +221,28 @@ export function CampaignView({ id }: { id?: string }) {
         </div>
         {sending && <p className={styles.hint}>{c.report.sending}</p>}
         <Report campaign={campaign} />
-        <p className={styles.hint}>{campaign.channel === "whatsapp" ? c.report.readHint : c.report.openedHint}</p>
+        <p className={styles.hint}>{c.report.openedHint[campaign.channel]}</p>
         {messages}
         <div className={styles.actions}>
           <Button type="button" variant="secondary" onClick={onPreview} disabled={pending}>
-            {preview !== null ? e.hidePreview : c.report[campaign.channel]}
+            {preview !== null ? e.hidePreview : c.report.message[campaign.channel]}
           </Button>
         </div>
-        {preview !== null && <MessagePreview channel={campaign.channel} html={preview} title={c.report[campaign.channel]} text={campaign.body} />}
+        {preview !== null && <MessagePreview channel={campaign.channel} html={preview} title={c.report.message[campaign.channel]} text={campaign.body} />}
       </main>
     );
   }
 
   const scheduled = campaign?.status === "scheduled";
-  const whatsapp = draft.channel === "whatsapp";
-  const reachable = index.audiences[draft.channel][draft.audience];
-  const demo = index.channels[draft.channel].demo;
+  const channel = draft.channel;
+  const reachable = index.audiences[channel][draft.audience];
+  const maxBody = index.channels[channel].max_body;
 
   return (
     <main className={`${app.main} ${book.page}`}>
       {header}
       <h1 className={app.sectionTitle}>{campaign ? e.editTitle : e.newTitle}</h1>
-      {demo && <p className={styles.demo}>{whatsapp ? c.demoWhatsapp : c.demo}</p>}
+      {index.channels[channel].demo && <p className={styles.demo}>{c.demo[channel]}</p>}
       {scheduled && campaign.scheduled_at && (
         <p className={styles.demo}>{format(c.scheduledFor, { date: date.format(new Date(campaign.scheduled_at)) })}</p>
       )}
@@ -257,27 +257,27 @@ export function CampaignView({ id }: { id?: string }) {
         <fieldset className={app.fieldset}>
           <legend className={app.legend}>{e.channel}</legend>
           <div className={app.choices}>
-            {CHANNELS.map((channel) => (
-              <label key={channel} className={app.choice}>
+            {CHANNELS.map((option) => (
+              <label key={option} className={app.choice}>
                 <input
                   type="radio"
                   name="channel"
-                  checked={draft.channel === channel}
-                  disabled={!index.channels[channel].available}
+                  checked={channel === option}
+                  disabled={!index.channels[option].available}
                   onChange={() => {
-                    set("channel", channel);
+                    set("channel", option);
                     setPreview(null);
                   }}
                 />
-                <span className={app.choiceTitle}>{c.channels[channel]}</span>
-                <span className={app.choiceHint}>{index.channels[channel].available ? c.channelHints[channel] : c.unavailable}</span>
+                <span className={app.choiceTitle}>{c.channels[option]}</span>
+                <span className={app.choiceHint}>{index.channels[option].available ? c.channelHints[option] : c.unavailable}</span>
               </label>
             ))}
           </div>
         </fieldset>
         <Field
-          label={whatsapp ? e.title : e.subject}
-          hint={whatsapp ? e.titleHint : e.subjectHint}
+          label={e.subject[channel]}
+          hint={e.subjectHint[channel]}
           value={draft.subject}
           onChange={(ev) => set("subject", ev.target.value)}
           maxLength={150}
@@ -286,29 +286,35 @@ export function CampaignView({ id }: { id?: string }) {
         />
         <TextArea
           label={e.body}
-          hint={whatsapp ? format(e.bodyHintWhatsapp, { max: String(WHATSAPP_MAX), count: String(draft.body.length) }) : e.bodyHint}
+          hint={[
+            format(e.bodyHint[channel], { max: String(maxBody), count: String(draft.body.length) }),
+            // Compté avec un nom d'exemple : un nom long ou hors alphabet GSM peut coûter un SMS de plus.
+            channel === "sms" && format(c.sms.count, { count: String(smsSegments(smsText(withSample(draft.body, c.whatsapp.sample), organization.name, c.sms.template))) }),
+          ]
+            .filter(Boolean)
+            .join(" ")}
           value={draft.body}
           onChange={(ev) => set("body", ev.target.value)}
           rows={8}
-          maxLength={whatsapp ? WHATSAPP_MAX : 5000}
+          maxLength={maxBody}
           required
           error={fieldError("body")}
         />
         <Select
           label={e.event}
-          hint={whatsapp ? e.eventHintWhatsapp : e.eventHint}
+          hint={e.eventHint[channel]}
           value={draft.event_id ?? ""}
           onChange={(ev) => set("event_id", ev.target.value || null)}
           error={fieldError("event_id")}
         >
-          <option value="">{whatsapp ? e.chooseEvent : e.noEvent}</option>
+          <option value="">{e.noEvent[channel]}</option>
           {events.map((event) => (
             <option key={event.id} value={event.id}>
               {event.status === "published" ? event.title : format(e.unpublished, { title: event.title })}
             </option>
           ))}
         </Select>
-        {draft.event_id && !whatsapp && (
+        {draft.event_id && channel === "email" && (
           <Field
             label={e.button}
             hint={e.buttonHint}
@@ -326,7 +332,7 @@ export function CampaignView({ id }: { id?: string }) {
               <label key={audience} className={app.choice}>
                 <input type="radio" name="audience" checked={draft.audience === audience} onChange={() => set("audience", audience)} />
                 <span className={app.choiceTitle}>
-                  {c.audienceNames[audience]} · {format(c.people, { count: String(index.audiences[draft.channel][audience]) })}
+                  {c.audienceNames[audience]} · {format(c.people, { count: String(index.audiences[channel][audience]) })}
                 </span>
                 <span className={app.choiceHint}>{c.audienceHints[audience]}</span>
               </label>
@@ -344,13 +350,13 @@ export function CampaignView({ id }: { id?: string }) {
           <Button type="button" variant="secondary" onClick={onPreview} disabled={pending}>
             {preview !== null ? e.hidePreview : e.preview}
           </Button>
-          {!whatsapp && (
+          {channel === "email" && (
             <Button type="button" variant="secondary" onClick={onTest} disabled={pending}>
               {e.test}
             </Button>
           )}
         </div>
-        {preview !== null && <MessagePreview channel={draft.channel} html={preview} title={e.preview} text={draft.body} />}
+        {preview !== null && <MessagePreview channel={channel} html={preview} title={e.preview} text={draft.body} />}
 
         <div className={styles.actions}>
           <Button type="button" onClick={() => onSend(null)} disabled={pending || reachable === 0}>
@@ -388,6 +394,7 @@ function Report({ campaign }: { campaign: Campaign }) {
   const r = t.campaigns.report;
   const number = (value: number) => new Intl.NumberFormat(locale).format(value);
   const sent = campaign.sent_count;
+  const opened = r.opened[campaign.channel];
 
   const tiles: [string, string, string | null][] = [
     [
@@ -397,7 +404,7 @@ function Report({ campaign }: { campaign: Campaign }) {
         .filter(Boolean)
         .join(" · "),
     ],
-    [campaign.channel === "whatsapp" ? r.read : r.opened, rate(campaign.opened_count, sent, locale), number(campaign.opened_count)],
+    ...(opened ? [[opened, rate(campaign.opened_count, sent, locale), number(campaign.opened_count)] as [string, string, string]] : []),
     [r.clicked, rate(campaign.clicked_count, sent, locale), number(campaign.clicked_count)],
     [
       r.sales,
@@ -421,18 +428,38 @@ function Report({ campaign }: { campaign: Campaign }) {
   );
 }
 
-/** Aperçu du message : l'e-mail rendu par le serveur, ou la bulle WhatsApp du modèle « annonce ». */
+const withSample = (text: string, name: string) => text.replaceAll("{nom}", name).replaceAll("{name}", name);
+
+/** Le SMS tel qu'il partira (comme SmsTransport::text), avec un lien d'exemple. */
+function smsText(body: string, organization: string, template: string): string {
+  const link = `${typeof window === "undefined" ? "app.kassevent.com" : window.location.host}/s/Ab3dE5fG`;
+  const text = body.replace(/\s+/g, " ").trim();
+  return normalizeSms(format(template, { organization, text, link }));
+}
+
+/** Aperçu du message : l'e-mail rendu par le serveur, la bulle WhatsApp du modèle « annonce » ou le SMS. */
 function MessagePreview({ channel, html, title, text }: { channel: CampaignChannel; html: string; title: string; text: string }) {
   const { t } = useI18n();
   const w = t.campaigns.whatsapp;
   const { organization } = useOrganization();
   if (channel === "email") return <iframe className={styles.preview} title={title} srcDoc={html} sandbox="" />;
-  // Comme Meta : une seule ligne par variable, {nom} remplacé par un exemple.
-  const body = text.replace(/\s+/g, " ").trim().replaceAll("{nom}", w.sample).replaceAll("{name}", w.sample);
+  // {nom} remplacé par un exemple ; une seule ligne, comme le serveur.
+  const body = withSample(text, w.sample);
+  if (channel === "sms") {
+    const sms = smsText(body, organization.name, t.campaigns.sms.template);
+    return (
+      <figure className={styles.whatsapp} aria-label={title}>
+        <div className={styles.bubble}>
+          <p>{sms}</p>
+        </div>
+        <figcaption className={styles.hint}>{format(t.campaigns.sms.count, { count: String(smsSegments(sms)) })}</figcaption>
+      </figure>
+    );
+  }
   return (
     <figure className={styles.whatsapp} aria-label={title}>
       <div className={styles.bubble}>
-        <p>{format(w.template, { name: w.sample, organization: organization.name, text: body })}</p>
+        <p>{format(w.template, { name: w.sample, organization: organization.name, text: body.replace(/\s+/g, " ").trim() })}</p>
         <span className={styles.bubbleButton}>{w.view}</span>
         <span className={styles.bubbleButton}>{w.stop}</span>
       </div>

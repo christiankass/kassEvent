@@ -40,4 +40,27 @@ final class TenantKeys
 
         return $organizationId === null ? null : app(TenantContext::class)->run($organizationId, $callback);
     }
+
+    /** Code court (8 lettres et chiffres, lien d'un SMS) : faux s'il est déjà pris, à retirer. */
+    public static function rememberCode(string $code, string $organizationId): bool
+    {
+        return DB::table('tenant_codes')->insertOrIgnore(['code' => $code, 'organization_id' => $organizationId]) === 1;
+    }
+
+    /**
+     * Exécute $callback dans l'organisation du code court ; null s'il est inconnu.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T|null
+     */
+    public static function withinCode(string $code, callable $callback): mixed
+    {
+        $organizationId = preg_match('/^[A-Za-z0-9]{8}$/', $code) === 1
+            ? DB::table('tenant_codes')->where('code', $code)->value('organization_id')
+            : null;
+
+        return $organizationId === null ? null : app(TenantContext::class)->run($organizationId, $callback);
+    }
 }

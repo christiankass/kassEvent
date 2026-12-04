@@ -78,7 +78,8 @@ final class StoreOrderRequest extends FormRequest
     {
         $id = $this->validated('campaign_id');
 
-        return $id !== null && $this->referral() === 'email' ? strtolower($id) : null;
+        // Venue d'un lien de campagne (e-mail, WhatsApp ou SMS), et cette source toujours retenue.
+        return $id !== null && in_array($this->referral(), ['email', 'whatsapp', 'sms'], true) ? strtolower($id) : null;
     }
 
     /** @return array{name: string, email: string, phone: ?string, marketing_consent: bool} */

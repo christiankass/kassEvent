@@ -81,10 +81,13 @@ export function storedReferral(slug: string): Source {
   return normalize(saved(slug)?.source ?? null) ?? "direct";
 }
 
-/** Campagne e-mail dont le bouton a mené à cette page (?src=email&cmp=…), tant que l'e-mail reste la source retenue. */
+/** Canaux des campagnes : leurs liens portent ?src=<canal>&cmp=<campagne>. */
+const CAMPAIGN_SOURCES: readonly string[] = ["email", "whatsapp", "sms"] satisfies Source[];
+
+/** Campagne dont le lien a mené à cette page (?src=email&cmp=…), tant que son canal reste la source retenue. */
 export function storedCampaign(slug: string): string | null {
   const value = saved(slug);
-  return value?.source === "email" && isUuid(value.campaign) ? value.campaign : null;
+  return value?.source && CAMPAIGN_SOURCES.includes(value.source) && isUuid(value.campaign) ? value.campaign : null;
 }
 
 /**
@@ -95,7 +98,7 @@ export function recordVisit(slug: string): void {
   const params = new URLSearchParams(window.location.search);
   const source = normalize(params.get("src")) ?? fromReferrer(document.referrer);
   const cmp = params.get("cmp");
-  const campaign = source === "email" && isUuid(cmp) ? cmp : null;
+  const campaign = source && CAMPAIGN_SOURCES.includes(source) && isUuid(cmp) ? cmp : null;
   try {
     if (source) window.localStorage.setItem(storageKey(slug), JSON.stringify({ source, at: Date.now(), ...(campaign ? { campaign } : {}) }));
     const flag = `kassevent:visit:${slug}`;
