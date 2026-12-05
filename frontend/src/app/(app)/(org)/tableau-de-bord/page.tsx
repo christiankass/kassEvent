@@ -8,6 +8,7 @@ import { useI18n } from "@/lib/i18n/I18nProvider";
 import { useOrganization } from "@/lib/organization-context";
 import { useUser } from "@/lib/user-context";
 import styles from "../../app.module.css";
+import { Overview } from "./Overview";
 
 /** Rôles qui touchent à l'argent ou aux accès : la double authentification leur est recommandée. */
 const SENSITIVE_ROLES: Role[] = ["owner", "admin", "finance"];
@@ -16,7 +17,6 @@ export default function DashboardPage() {
   const { t } = useI18n();
   const user = useUser();
   const { organization, role, permissions } = useOrganization();
-  const canManageEvents = permissions.includes("events.manage");
 
   return (
     <main className={styles.main}>
@@ -37,21 +37,31 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <section className={styles.empty} aria-labelledby="empty-title">
-        <h2 id="empty-title" className={styles.emptyTitle}>
-          {t.dashboard.emptyTitle}
-        </h2>
-        <p className={styles.emptyBody}>{t.dashboard.emptyBody}</p>
-        {canManageEvents ? (
-          <Link href="/evenements/nouveau" className={buttonClass()}>
-            {t.dashboard.emptyCta}
-          </Link>
-        ) : (
-          <Link href="/evenements" className={buttonClass("secondary")}>
-            {t.dashboard.seeEvents}
-          </Link>
-        )}
-      </section>
+      {/* Chiffres de l'organisation pour qui peut les lire ; sinon (ou sans événement), le point de départ. */}
+      {permissions.includes("reports.view") ? <Overview empty={<FirstEvent />} /> : <FirstEvent />}
     </main>
+  );
+}
+
+function FirstEvent() {
+  const { t } = useI18n();
+  const { permissions } = useOrganization();
+
+  return (
+    <section className={styles.empty} aria-labelledby="empty-title">
+      <h2 id="empty-title" className={styles.emptyTitle}>
+        {t.dashboard.emptyTitle}
+      </h2>
+      <p className={styles.emptyBody}>{t.dashboard.emptyBody}</p>
+      {permissions.includes("events.manage") ? (
+        <Link href="/evenements/nouveau" className={buttonClass()}>
+          {t.dashboard.emptyCta}
+        </Link>
+      ) : (
+        <Link href="/evenements" className={buttonClass("secondary")}>
+          {t.dashboard.seeEvents}
+        </Link>
+      )}
+    </section>
   );
 }

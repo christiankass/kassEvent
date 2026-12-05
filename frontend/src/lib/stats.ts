@@ -29,6 +29,11 @@ export type EventStats = {
   check_ins: { hour: string; admitted: number }[];
 };
 
+/** Jour « AAAA-MM-JJ » (ou « AAAA-MM-JJTHH:MM ») déjà à l'heure locale, lu en UTC pour l'afficher tel quel. */
+export function localDate(value: string): Date {
+  return new Date(value.length === 10 ? `${value}T00:00:00Z` : `${value.slice(0, 16)}:00Z`);
+}
+
 export function percent(rate: number, locale: string): string {
   return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: rate < 0.1 ? 1 : 0 }).format(rate);
 }

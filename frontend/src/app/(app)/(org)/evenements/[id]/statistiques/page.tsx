@@ -12,12 +12,13 @@ import { format } from "@/lib/i18n/dictionaries";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { useOrganization } from "@/lib/organization-context";
 import { SHARE_SOURCES, trackedUrl, type Source } from "@/lib/referral";
-import { percent, type EventStats } from "@/lib/stats";
+import { localDate, percent, type EventStats } from "@/lib/stats";
 import { PageSkeleton } from "../../../../PageSkeleton";
 import app from "../../../../app.module.css";
 import events from "../../events.module.css";
-import { BarChart } from "./BarChart";
-import styles from "./stats.module.css";
+import { BarChart } from "@/components/stats/BarChart";
+import { MeterRow } from "@/components/stats/MeterRow";
+import styles from "@/components/stats/stats.module.css";
 
 type Metric = "revenue" | "tickets" | "visits";
 
@@ -29,25 +30,6 @@ function download(blob: Blob, filename: string) {
   link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-/** Jour « AAAA-MM-JJ » lu comme une date UTC (les jours sont déjà à l'heure du lieu). */
-const utcDay = (date: string) => new Date(`${date.slice(0, 10)}T00:00:00Z`);
-
-/** Ligne avec un nom, un montant, une jauge (0 à 1) et un détail. */
-function MeterRow({ name, amount, ratio, meta }: { name: string; amount: string; ratio: number; meta: string }) {
-  return (
-    <li>
-      <div className={styles.rowHead}>
-        <span className={styles.rowName}>{name}</span>
-        <span className={events.figures}>{amount}</span>
-      </div>
-      <span className={styles.meter} aria-hidden>
-        <span style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%` }} />
-      </span>
-      <span className={styles.rowMeta}>{meta}</span>
-    </li>
-  );
 }
 
 /**
@@ -218,7 +200,7 @@ export default function StatisticsPage() {
               label={`${s.daily.title} · ${s.daily[metric]}`}
               formatValue={metricFormat}
               points={stats.daily.map((row) => {
-                const date = utcDay(row.date);
+                const date = localDate(row.date);
                 return { key: row.date, axis: day.format(date), label: longDay.format(date), value: row[metric] };
               })}
             />
@@ -238,7 +220,7 @@ export default function StatisticsPage() {
                   <tbody>
                     {[...stats.daily].reverse().map((row) => (
                       <tr key={row.date}>
-                        <th scope="row">{longDay.format(utcDay(row.date))}</th>
+                        <th scope="row">{longDay.format(localDate(row.date))}</th>
                         <td>{number(row.visits)}</td>
                         <td>{number(row.orders)}</td>
                         <td>{number(row.tickets)}</td>
@@ -365,7 +347,7 @@ export default function StatisticsPage() {
             points={stats.check_ins.map((row) => ({
               key: row.hour,
               axis: row.hour.slice(11, 16),
-              label: `${longDay.format(utcDay(row.hour))} ${row.hour.slice(11, 16)}`,
+              label: `${longDay.format(localDate(row.hour))} ${row.hour.slice(11, 16)}`,
               value: row.admitted,
             }))}
           />

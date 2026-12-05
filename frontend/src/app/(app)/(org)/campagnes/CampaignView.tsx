@@ -17,7 +17,7 @@ import {
   type CampaignsIndex,
 } from "@/lib/campaigns";
 import { actionErrorMessage } from "@/lib/errors";
-import { formatPrice, type EventData } from "@/lib/events";
+import { formatAmounts, type EventData } from "@/lib/events";
 import { format } from "@/lib/i18n/dictionaries";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { useOrganization } from "@/lib/organization-context";
@@ -408,7 +408,7 @@ function Report({ campaign }: { campaign: Campaign }) {
     [r.clicked, rate(campaign.clicked_count, sent, locale), number(campaign.clicked_count)],
     [
       r.sales,
-      campaign.sales.length ? campaign.sales.map((s) => formatPrice(s.revenue, s.currency, locale)).join(" + ") : "–",
+      formatAmounts(campaign.sales, locale),
       campaign.sales.length
         ? format(r.orders, { count: number(campaign.sales.reduce((sum, s) => sum + s.orders, 0)) })
         : r.noSales,

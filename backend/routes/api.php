@@ -4,6 +4,7 @@ use App\Modules\Access\Http\Controllers\InvitationController;
 use App\Modules\Access\Http\Controllers\InvitationLinkController;
 use App\Modules\Access\Http\Controllers\MemberController;
 use App\Modules\Access\Http\Middleware\RequireTwoFactorForMoney;
+use App\Modules\Analytics\Http\Controllers\DashboardController;
 use App\Modules\Analytics\Http\Controllers\EventStatsController;
 use App\Modules\Analytics\Http\Controllers\PublicVisitController;
 use App\Modules\Audience\Http\Controllers\ContactController;
@@ -255,6 +256,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
             // Statistiques et export comptable : montants encaissés, donc double authentification pour les rôles argent.
             Route::middleware(['can:reports.view', RequireTwoFactorForMoney::class])->group(function () {
+                Route::get('/dashboard', [DashboardController::class, 'show'])->name('dashboard.show');
                 Route::get('/events/{id}/stats', [EventStatsController::class, 'show'])->whereUuid('id')->name('events.stats.show');
                 Route::get('/events/{id}/stats/export', [EventStatsController::class, 'export'])->whereUuid('id')->name('events.stats.export');
             });
