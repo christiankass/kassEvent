@@ -3,12 +3,17 @@
 namespace App\Modules\Ticketing\Http\Requests;
 
 use App\Modules\Analytics\Support\Referral;
+use App\Modules\Campaigns\Models\Campaign;
+use App\Modules\Social\Networks\Networks;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
 /** Commande depuis la page publique, sans compte : billets choisis, acheteur et moyen de paiement. */
 final class StoreOrderRequest extends FormRequest
 {
+    /** Sources dont le lien porte une campagne ou une publication (?src=…&cmp=…). */
+    private const CAMPAIGN_SOURCES = [...Campaign::CHANNELS, ...Networks::NAMES];
+
     use PaymentDetails, WhatsAppDetails;
 
     /** @return array<string, mixed> */
@@ -78,8 +83,8 @@ final class StoreOrderRequest extends FormRequest
     {
         $id = $this->validated('campaign_id');
 
-        // Venue d'un lien de campagne (e-mail, WhatsApp ou SMS), et cette source toujours retenue.
-        return $id !== null && in_array($this->referral(), ['email', 'whatsapp', 'sms'], true) ? strtolower($id) : null;
+        // Venue d'un lien de campagne (e-mail, WhatsApp, SMS) ou d'une publication (réseaux), et cette source toujours retenue.
+        return $id !== null && in_array($this->referral(), self::CAMPAIGN_SOURCES, true) ? strtolower($id) : null;
     }
 
     /** @return array{name: string, email: string, phone: ?string, marketing_consent: bool} */

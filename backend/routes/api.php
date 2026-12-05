@@ -32,6 +32,7 @@ use App\Modules\Payments\Http\Controllers\WebhookController;
 use App\Modules\Payouts\Http\Controllers\PayoutAccountController;
 use App\Modules\Payouts\Http\Controllers\PayoutController;
 use App\Modules\Payouts\Http\Controllers\PayoutWebhookController;
+use App\Modules\Social\Http\Controllers\SocialController;
 use App\Modules\Tenancy\Http\Controllers\OrganizationController;
 use App\Modules\Ticketing\Http\Controllers\PublicOrderController;
 use App\Modules\Ticketing\Http\Controllers\SalesController;
@@ -244,6 +245,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 Route::post('/campaigns/{id}/send', [CampaignController::class, 'send'])->middleware('throttle:campaign-sends')->whereUuid('id')->name('campaigns.send');
                 Route::post('/campaigns/{id}/cancel', [CampaignController::class, 'cancel'])->whereUuid('id')->name('campaigns.cancel');
                 Route::post('/campaigns/{id}/test', [CampaignController::class, 'test'])->middleware('throttle:design-test')->whereUuid('id')->name('campaigns.test');
+                Route::get('/social', [SocialController::class, 'index'])->name('social.index');
+                Route::post('/social/accounts', [SocialController::class, 'connect'])->name('social.accounts.connect');
+                Route::delete('/social/accounts/{id}', [SocialController::class, 'disconnect'])->whereUuid('id')->name('social.accounts.disconnect');
+                Route::post('/social/posts', [SocialController::class, 'store'])->middleware('throttle:campaign-sends')->name('social.posts.store');
+                Route::get('/social/posts/{id}', [SocialController::class, 'show'])->whereUuid('id')->name('social.posts.show');
+                Route::delete('/social/posts/{id}', [SocialController::class, 'destroy'])->whereUuid('id')->name('social.posts.destroy');
             });
 
             // Statistiques et export comptable : montants encaissés, donc double authentification pour les rôles argent.

@@ -1,5 +1,6 @@
 import { audienceEn, audienceFr } from "./audience";
 import { campaignsEn, campaignsFr } from "./campaigns";
+import { socialEn, socialFr } from "./social";
 import { contributionsEn, contributionsFr } from "./contributions";
 import { guestsEn, guestsFr } from "./guests";
 import { homeEn, homeFr } from "./landing";
@@ -1030,6 +1031,7 @@ const fr = {
   ...statsFr,
   ...audienceFr,
   ...campaignsFr,
+  ...socialFr,
 };
 
 export type Dictionary = typeof fr;
@@ -2057,6 +2059,7 @@ const en: Dictionary = {
   ...statsEn,
   ...audienceEn,
   ...campaignsEn,
+  ...socialEn,
 };
 
 export const LOCALES = ["fr", "en"] as const;

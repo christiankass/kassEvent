@@ -5,6 +5,8 @@
  * Aucune donnée sur la personne : seulement le nom du canal.
  */
 import { api } from "./api";
+import { CHANNELS } from "./campaigns";
+import { NETWORKS } from "./social";
 import { isUuid } from "./uuid";
 
 export const SOURCES = [
@@ -82,7 +84,7 @@ export function storedReferral(slug: string): Source {
 }
 
 /** Canaux des campagnes : leurs liens portent ?src=<canal>&cmp=<campagne>. */
-const CAMPAIGN_SOURCES: readonly string[] = ["email", "whatsapp", "sms"] satisfies Source[];
+const CAMPAIGN_SOURCES: readonly string[] = [...CHANNELS, ...NETWORKS] satisfies Source[];
 
 /** Campagne dont le lien a mené à cette page (?src=email&cmp=…), tant que son canal reste la source retenue. */
 export function storedCampaign(slug: string): string | null {

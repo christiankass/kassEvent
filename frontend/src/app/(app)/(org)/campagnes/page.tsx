@@ -14,6 +14,7 @@ import app from "../../app.module.css";
 import { AccessGate } from "../AccessGate";
 import book from "../contacts/contacts.module.css";
 import styles from "./campaigns.module.css";
+import { CampaignTabs } from "./reseaux/Tabs";
 
 /** Campagnes (e-mail, WhatsApp, SMS) : la liste, avec l'état et les chiffres de chacune. */
 export default function CampaignsPage() {
@@ -50,6 +51,7 @@ export default function CampaignsPage() {
 
   return (
     <main className={`${app.main} ${book.page}`}>
+      <CampaignTabs />
       <header className={styles.head}>
         <div>
           <h1 className={app.sectionTitle}>{c.title}</h1>
