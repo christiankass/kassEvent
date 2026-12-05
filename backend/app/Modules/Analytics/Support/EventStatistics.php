@@ -29,7 +29,7 @@ final class EventStatistics
     private const MAX_HOURS = 72;
 
     /** Billets d'une commande (sous-requête corrélée sur orders). */
-    private const ORDER_TICKETS = '(select sum(quantity) from order_items where order_items.order_id = orders.id)';
+    public const ORDER_TICKETS = '(select sum(quantity) from order_items where order_items.order_id = orders.id)';
 
     public function __construct(private readonly Event $event) {}
 

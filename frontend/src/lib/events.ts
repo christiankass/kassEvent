@@ -63,6 +63,11 @@ export const TIMEZONES = {
 } as const;
 
 /** Prix lisible : « 25 $ », « 49,99 $ », « 15 000 FC » (le franc congolais s'affiche sans décimales). */
+/** Montants de plusieurs devises (« 430 $ + 150 000 FC »), « – » sans montant. */
+export function formatAmounts(amounts: { revenue: number; currency: string }[], locale: Locale): string {
+  return amounts.length ? amounts.map((a) => formatPrice(a.revenue, a.currency, locale)).join(" + ") : "–";
+}
+
 export function formatPrice(minor: number, currency: string, locale: Locale): string {
   const amount = minor / 100;
   // Intl écrit « CDF » : on garde l'abréviation d'usage à Kinshasa.

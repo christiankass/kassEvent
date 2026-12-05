@@ -1,4 +1,4 @@
-/* Statistiques d'un événement. Une seule couleur de données (Fleuve) : chaque graphique n'a qu'une série. */
+/* Statistiques (d'un événement, tableau de bord de l'organisation). Une seule couleur de données (Fleuve) : chaque graphique n'a qu'une série. */
 
 .page {
   display: grid;
@@ -361,4 +361,10 @@
   gap: 6px;
   margin: 0;
   font-size: 16px;
+}
+
+.figures {
+  font-family: var(--f-data), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }

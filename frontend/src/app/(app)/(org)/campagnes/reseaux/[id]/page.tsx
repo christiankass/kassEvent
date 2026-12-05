@@ -7,7 +7,7 @@ import { ArrowLeft } from "@phosphor-icons/react";
 import { Alert, Button } from "@/components/ui";
 import { api } from "@/lib/api";
 import { actionErrorMessage } from "@/lib/errors";
-import { formatPrice } from "@/lib/events";
+import { formatAmounts } from "@/lib/events";
 import { format } from "@/lib/i18n/dictionaries";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { useOrganization } from "@/lib/organization-context";
@@ -132,7 +132,7 @@ export default function SocialPostPage() {
                     </div>
                     <div>
                       <dt>{s.report.sales}</dt>
-                      <dd>{result.sales.length ? result.sales.map((sale) => formatPrice(sale.revenue, sale.currency, locale)).join(" + ") : "–"}</dd>
+                      <dd>{formatAmounts(result.sales, locale)}</dd>
                     </div>
                     <div>
                       <dt>{s.report.orders}</dt>

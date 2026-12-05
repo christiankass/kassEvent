@@ -1,0 +1,24 @@
+/* Vue d'ensemble du tableau de bord ; tuiles, graphiques et jauges : components/stats/stats.module.css */
+
+.link {
+  font-weight: 600;
+  color: var(--fleuve);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.overview {
+  margin-top: 28px;
+}
+
+.currencies {
+  margin-top: 8px;
+}
+
+.marketing li + li {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
